@@ -38,6 +38,12 @@ grid card. Posts newest first:
 └── _template-slides/       ← reusable template for slide-format posts
 ```
 
+`dj/` is a page, not a post: the Sala de máquinas cabina (two decks of
+generated styles, layer faders, breaks, automatic mixes, MIDI learn) that
+Marc plays from with his controller. It is not in `posts.js`. Its source of
+truth is the claude.ai artifact of the same name; outside claude.ai the
+shared-room parts hide themselves (`body.local .solo-sala`).
+
 URLs are clean: `limbrow.zip/<slug>/` (no `/p/` prefix anymore).
 
 ## The clean-up (14-sep-2026)
