@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sala de máquinas</title>
 <meta name="description" content="Cabina para pinchar música generada por ordenador: dos platos con estilos, capas, cortes y mezclas automáticas, y un estudio de patrones en mininotación con polímetro. Funciona con controladoras MIDI en Chrome.">
 <link rel="icon" href="/favicon.png">
@@ -31,6 +31,7 @@ p{margin:0}
 label{color:var(--mute);font-size:14px}
 button,select,input,textarea{font:inherit;color:var(--ink)}
 button,select{min-height:44px;border:1px solid var(--line);background:var(--pan2);border-radius:8px;padding:0 14px;cursor:pointer}
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 input[type=text],input[type=number],input:not([type]){min-height:44px;border:1px solid var(--line);background:var(--code);border-radius:8px;padding:0 10px;font-size:16px}
 button:hover{border-color:var(--mute)}
 button[disabled]{opacity:.5;cursor:default}
@@ -92,44 +93,142 @@ details summary{cursor:pointer;font-weight:700;font-size:20px;min-height:32px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 
 /* cabina */
-#cabina{padding:20px 0 48px;display:grid;gap:18px}
-.platos{display:grid;gap:14px}
-@media(min-width:720px){.platos{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
-.plato{--c:var(--marc);background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px}
+body.en-cabina .cabecera{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;padding:8px 0}
+body.en-cabina .top{padding:0;align-items:center;flex:1 1 auto;gap:8px 16px}
+body.en-cabina h1{font-size:22px;letter-spacing:0}
+body.en-cabina .top p{display:none}
+body.en-cabina nav.vistas a{border-radius:8px;border:1px solid transparent;font-size:16px}
+body.en-cabina nav.vistas a[aria-current=page]{border-color:var(--line)}
+body.en-cabina .trans{position:sticky;top:0;padding:8px 0}
+#play.sonando{background:var(--pan2);border-color:var(--line);color:var(--ink);font-weight:600}
+#play.armado{background:var(--err);border-color:var(--err);color:var(--dark);font-weight:700}
+.frase{flex:1 1 260px;display:flex;align-items:center;gap:12px;font-variant-numeric:tabular-nums}
+.frase #pos{min-width:10ch}
+.frase #quedan{color:var(--mute);min-width:9ch;text-align:right}
+.celdas{flex:1;display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px;height:16px}
+.celdas i{background:var(--pan2);border-radius:2px;position:relative;overflow:hidden}
+.celdas i:nth-child(4n+1):not(:first-child){margin-left:4px}
+.celdas i:nth-child(9){margin-left:8px}
+.celdas i.h{background:var(--mute)}
+.celdas i.a::after{content:"";position:absolute;inset:0;background:var(--ink);transform-origin:left;transform:scaleX(var(--f,1))}
+.tk{font:12px/18px var(--mono);border:1px solid currentColor;border-radius:4px;padding:0 5px;opacity:.75;display:none}
+@media(hover:hover) and (pointer:fine){.tk{display:inline-block}}
+
+#cabina{padding:12px 0;display:grid;gap:12px}
+.ver{display:none}
+.ver button{--c:var(--marc);display:flex;align-items:center;gap:8px;text-align:left;min-height:48px;padding:4px 12px}
+.ver button[data-ver=B]{--c:var(--carlos)}
+.ver button b{font-size:22px;line-height:1;color:var(--c)}
+.ver button>span{display:grid;line-height:1.2}
+.ver .vn,.ver .ve{display:block}
+.ver .vn{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ver .ve{font-size:13px;color:var(--mute)}
+.ver button[aria-pressed=true]{background:var(--pan);color:var(--ink);border-color:var(--c)}
+.ver button:not([data-aire=espera]):not([data-aire=lista]) .ve{color:var(--c)}
+.mesa{display:grid;gap:12px}
+.plato{--c:var(--marc);background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px;align-content:start}
 .plato[data-d=B]{--c:var(--carlos)}
-.plato header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px}
-.plato .letra{font-size:40px;line-height:1;font-weight:700;color:var(--c)}
-.plato .est{font-size:24px;font-weight:700;line-height:1.1}
-.plato .bpmE{color:var(--mute);font-variant-numeric:tabular-nums}
-.nivel{height:8px;background:var(--pan2);border-radius:4px;overflow:hidden}
+.plato[data-aire=suena],.plato[data-aire=entra],.plato[data-aire=sale]{border-color:var(--c)}
+.plato header{display:flex;align-items:center;gap:12px}
+.plato .letra{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:8px;border:1px solid var(--c);font-size:26px;line-height:1;font-weight:700;color:var(--c)}
+.plato[data-aire=suena] .letra,.plato[data-aire=entra] .letra,.plato[data-aire=sale] .letra{background:var(--c);color:var(--dark)}
+.plato .quien{flex:1;display:grid;gap:2px}
+.plato .est{font-size:20px;font-weight:700;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plato .sub{font-size:14px;line-height:1.2;color:var(--mute);font-variant-numeric:tabular-nums}
+.plato .aire{font-weight:600;margin-right:8px}
+.plato[data-aire=suena] .aire,.plato[data-aire=entra] .aire,.plato[data-aire=sale] .aire{color:var(--c)}
+.plato .cargar{flex:0 1 auto;max-width:48%;font-size:15px;line-height:1.15;padding:4px 12px}
+.nivel{height:6px;background:var(--pan2);border-radius:3px;overflow:hidden}
 .nivel i{display:block;height:100%;background:var(--c);transform-origin:left;transform:scaleX(0)}
-.capa{display:grid;grid-template-columns:118px minmax(0,1fr);gap:12px;align-items:center}
-.capa .kill{text-align:left;font-weight:600}
+.capa{display:grid;grid-template-columns:116px minmax(0,1fr);gap:12px;align-items:center}
+.capa .kill{display:flex;align-items:center;justify-content:space-between;gap:6px;text-align:left;font-weight:600;padding:0 10px}
 .capa .kill[aria-pressed=true]{background:var(--c);border-color:var(--c);color:var(--dark)}
-.capa .kill[aria-pressed=false]{color:var(--mute);text-decoration:line-through}
-.plato .fila label{display:grid;gap:2px;flex:1 1 160px}
-.xfila{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:12px 16px;position:sticky;bottom:0;z-index:4}
-.xfila b{font-size:22px}
-.xfila b:first-child{color:var(--marc)}.xfila b:last-child{color:var(--carlos)}
-#xf{height:44px;accent-color:var(--ink)}
-.mando{display:grid;gap:14px}
-@media(min-width:900px){.mando{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start}}
-.acciones{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.acciones button{min-height:56px;font-size:17px;font-weight:600}
-#progreso{min-height:24px}
+.capa .kill[aria-pressed=false]{color:var(--mute)}
+.capa .kill[aria-pressed=false] .kn{text-decoration:line-through}
+.capa.fuera .fd{opacity:.45}
+.dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;padding-top:4px;border-top:1px solid var(--line)}
+.dos label{display:grid}
+.dos .filtV{color:var(--ink)}
+input[type=range].fd{-webkit-appearance:none;appearance:none;background:transparent;width:100%;height:44px;margin:0;cursor:pointer;touch-action:pan-y;--v:0}
+.fd::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:linear-gradient(to right,var(--c,var(--ink)) calc(var(--v)*100%),var(--line) 0)}
+.fd::-moz-range-track{height:10px;border-radius:5px;background:linear-gradient(to right,var(--c,var(--ink)) calc(var(--v)*100%),var(--line) 0)}
+.fd.bip::-webkit-slider-runnable-track{background:linear-gradient(to right,var(--line) calc(50% - 1px),var(--mute) 0,var(--mute) calc(50% + 1px),var(--line) 0)}
+.fd.bip::-moz-range-track{background:linear-gradient(to right,var(--line) calc(50% - 1px),var(--mute) 0,var(--mute) calc(50% + 1px),var(--line) 0)}
+.fd::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:36px;margin-top:-13px;border-radius:6px;background:var(--ink);border:1px solid var(--bg);box-shadow:0 2px 4px color-mix(in srgb,var(--code) 70%,transparent)}
+.fd::-moz-range-thumb{width:22px;height:36px;border-radius:6px;background:var(--ink);border:1px solid var(--bg)}
+.mando{display:flex;flex-direction:column;gap:12px;padding:4px}
+.mando h2{font-size:17px;margin:4px 0 -4px}
+#progreso{font-size:16px;line-height:1.4;color:var(--ink);min-height:44px}
 .barra{height:6px;background:var(--pan2);border-radius:3px;overflow:hidden}
 .barra i{display:block;height:100%;background:var(--ink);transform-origin:left;transform:scaleX(0)}
-.estilos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.estilos button{text-align:left;padding:10px 12px;display:grid;gap:2px;min-height:64px}
-.estilos button b{font-size:17px}
-.estilos button span{font-size:13px;color:var(--mute)}
-.estilos button[aria-pressed=true] span{color:var(--bg)}
+.lin{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.lin>span,.lin>label{color:var(--mute);font-size:14px}
+.lin.np{flex-wrap:nowrap}
+.lin.np button,.lin.np label{white-space:nowrap;flex:none}
+.lin.np select{flex:1 1 0;min-width:96px}
+.seg{display:flex}
+.seg button{border-radius:0;min-width:52px;font-variant-numeric:tabular-nums}
+.seg button+button{margin-left:-1px}
+.seg button:first-child{border-radius:8px 0 0 8px}
+.seg button:last-child{border-radius:0 8px 8px 0}
+.estilos{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:6px;align-content:start}
+.estilos button{display:flex;align-items:center;gap:8px;text-align:left;padding:0 10px}
+.estilos button b{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.estilos .bp{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+.estilos button[aria-pressed=true] .bp{color:var(--bg)}
+.estilos .en{flex:none;width:20px;height:20px;border-radius:4px;display:grid;place-items:center;font-size:13px;line-height:1;font-weight:700;background:var(--marc);color:var(--dark)}
+.estilos .en[data-d=B]{background:var(--carlos)}
+.xfila{position:sticky;bottom:0;z-index:4;display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:8px 12px;align-items:center;background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.xfila button{min-height:56px;font-size:17px;font-weight:600;line-height:1.15;display:flex;align-items:center;justify-content:center;gap:8px}
+.xfila .xf{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:0 4px}
+.xfila .xf b{font-size:22px;line-height:1}
+.xfila .xf b:first-child{color:var(--marc)}.xfila .xf b:last-child{color:var(--carlos)}
+#mezclar{min-width:212px}
+@media(min-width:720px){
+  .mesa{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .plato[data-d=A]{grid-column:1;grid-row:1}.plato[data-d=B]{grid-column:2;grid-row:1}
+  .mando{grid-column:1/-1;grid-row:2}
+}
+@media(min-width:1000px){
+  .mesa{grid-template-columns:minmax(0,1fr) minmax(280px,.8fr) minmax(0,1fr)}
+  .plato[data-d=B]{grid-column:3}
+  .mando{grid-column:2;grid-row:1}
+  .estilos{flex:1 1 0;min-height:194px;overflow-y:auto;scrollbar-width:thin}
+}
+@media(max-width:719.98px){
+  .ver{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .mesa[data-ver=A] .plato[data-d=B],.mesa[data-ver=B] .plato[data-d=A]{display:none}
+  .mando{order:2}
+  body.en-cabina h1{font-size:18px}
+  body.en-cabina nav.vistas a{padding:10px 12px}
+  .plato .letra,.plato .est{display:none}
+  .plato .aire{font-size:16px}
+  .plato .cargar{max-width:60%}
+  .capa{grid-template-columns:104px minmax(0,1fr)}
+  .xfila{grid-template-columns:auto auto minmax(0,1fr);margin:0 -16px;border-radius:12px 12px 0 0;border-width:1px 0 0;padding:8px 16px calc(8px + env(safe-area-inset-bottom))}
+  .xfila .xf{grid-column:1/-1;grid-row:2}
+  .xfila button{min-height:52px;font-size:16px;padding:0 12px}
+  #mezclar{min-width:0}
+  body.en-cabina .trans{gap:8px}
+  body.en-cabina .trans button{padding:0 12px}
+  body.en-cabina #play{min-width:84px}
+  body.en-cabina .bpm label,body.en-cabina #tap{display:none}
+  body.en-cabina .bpm input{width:58px;padding:0 4px}
+  .frase{flex-basis:100%;order:9;gap:8px;font-size:15px}
+  .frase #pos,.frase #quedan{min-width:0}
+}
+/* ajustes de cabina */
+.cajon{position:fixed;z-index:20;top:0;right:0;bottom:0;width:min(440px,100%);background:var(--bg);border-left:1px solid var(--line);padding:0 16px calc(16px + env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain;display:grid;gap:16px;align-content:start;box-shadow:-12px 0 32px color-mix(in srgb,var(--code) 70%,transparent)}
+.cajon>header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--bg);padding:12px 0 8px;border-bottom:1px solid var(--line)}
+.cajon>header h2{margin:0}
+.cajon .caja label{display:grid;gap:2px}
 .mapa li span{font-size:14px}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
 <div class="wrap">
+<div class="cabecera">
 <header class="top">
   <div>
     <h1>Sala de máquinas</h1>
@@ -142,6 +241,7 @@ details summary{cursor:pointer;font-weight:700;font-size:20px;min-height:32px}
   <a href="#cabina" id="vCabina">Cabina</a>
   <a href="#estudio" id="vEstudio">Estudio</a>
 </nav>
+</div>
 
 <section class="trans" aria-label="Transporte">
   <button id="play" class="prim" type="button">Tocar</button>
@@ -152,40 +252,107 @@ details summary{cursor:pointer;font-weight:700;font-size:20px;min-height:32px}
     <button type="button" id="bpmMas" aria-label="Subir tempo">+</button>
     <button type="button" id="tap">Marcar</button>
   </div>
-  <span id="pos">parado</span>
-  <span class="sp"></span>
-  <label for="yo" class="solo-sala">Soy</label>
-  <select id="yo" class="solo-sala"><option>Marc</option><option>Carlos</option><option>Invitado</option></select>
+  <div class="frase">
+    <span id="pos">parado</span>
+    <div class="celdas" id="celdas" role="img" aria-label="Compases de la frase de 16"></div>
+    <span id="quedan" title="Compases que faltan para cerrar la frase de 16"></span>
+  </div>
   <button type="button" id="sonido">Activar sonido</button>
+  <button type="button" id="ajustesBtn" aria-expanded="false" aria-controls="ajustes">Ajustes</button>
 </section>
 
 <section id="cabina" aria-label="Cabina">
-  <div class="platos" id="platos"></div>
-  <div class="xfila"><b>A</b><input type="range" id="xf" min="0" max="1" step="0.01" value="0" aria-label="Crossfader entre A y B"><b>B</b></div>
-  <div class="mando">
-    <div class="caja">
-      <div class="acciones">
-        <button type="button" data-romper="4">Romper 4</button>
-        <button type="button" data-romper="8">Romper 8</button>
-        <button type="button" id="mezclar" class="prim">Mezclar al siguiente</button>
-        <label for="compases">en</label>
-        <select id="compases"><option value="8">8 compases</option><option value="16" selected>16 compases</option><option value="32">32 compases</option></select>
+  <div class="ver" id="ver" role="group" aria-label="Plato a la vista">
+    <button type="button" data-ver="A" aria-pressed="true"><b>A</b><span><span class="vn"></span><span class="ve"></span></span></button>
+    <button type="button" data-ver="B" aria-pressed="false"><b>B</b><span><span class="vn"></span><span class="ve"></span></span></button>
+  </div>
+  <div class="mesa" id="platos" data-ver="A">
+    <div class="mando" id="mando">
+      <div>
+        <p id="progreso" aria-live="polite"></p>
+        <div class="barra"><i id="barra"></i></div>
       </div>
-      <p id="progreso" class="nota" aria-live="polite"></p>
-      <div class="barra"><i id="barra"></i></div>
-      <div class="acciones">
+      <div class="lin">
+        <span id="lblComp">Compases de la mezcla</span>
+        <div class="seg" id="compases" role="group" aria-labelledby="lblComp">
+          <button type="button" data-n="8" aria-pressed="false">8</button><button type="button" data-n="16" aria-pressed="true">16</button><button type="button" data-n="32" aria-pressed="false">32</button>
+        </div>
+      </div>
+      <div class="lin np">
         <button type="button" id="piloto" aria-pressed="false">Piloto automático</button>
-        <label for="cada">cambia cada</label>
+        <label for="cada">cada</label>
         <select id="cada"><option value="32">32 compases</option><option value="64" selected>64 compases</option><option value="96">96 compases</option></select>
       </div>
-      <p class="nota">«Romper» quita bombo y bajo, sube la tensión en el último compás y vuelve todo de golpe. «Mezclar» carga el siguiente estilo en el plato libre y lo cruza solo: entra la textura, luego el ritmo, cambia el bajo a mitad y el tempo se desliza hasta el nuevo. El piloto hace todo eso solo cada cierto tiempo y lo lleva el equipo que lo enciende.</p>
-    </div>
-    <div class="caja">
-      <h2>Siguiente estilo</h2>
-      <div class="estilos" id="estilos"></div>
+      <h2 id="lblCola">Siguiente estilo</h2>
+      <div class="estilos" id="estilos" role="group" aria-labelledby="lblCola"></div>
     </div>
   </div>
+  <div class="xfila">
+    <button type="button" data-romper="4">Romper 4 <span class="tk" aria-hidden="true">R</span></button>
+    <button type="button" data-romper="8">Romper 8</button>
+    <div class="xf"><b>A</b><input type="range" class="fd bip" id="xf" min="0" max="1" step="0.01" value="0" aria-label="Crossfader entre A y B"><b>B</b></div>
+    <button type="button" id="mezclar" class="prim"><span id="mezclarT">Mezclar</span> <span class="tk" aria-hidden="true">M</span></button>
+  </div>
 </section>
+
+<div class="cajon" id="ajustes" role="dialog" aria-labelledby="ajustesT" hidden>
+  <header><h2 id="ajustesT">Ajustes de cabina</h2><button type="button" id="ajustesX">Cerrar</button></header>
+
+  <div class="caja" id="midi">
+    <h2>MIDI y controladora</h2>
+    <div class="fila"><button type="button" id="midiOn">Conectar MIDI</button></div>
+    <p class="nota" id="midiMsg">La controladora, el piano o la Microfreak entran por aquí. Las notas tocan la pista elegida en «Suena como», en el Estudio; los faders y botones se asignan abajo.</p>
+    <div class="fila" id="relojFila" hidden>
+      <label for="reloj">Enviar reloj a</label>
+      <select id="reloj"><option value="">Nadie</option></select>
+    </div>
+    <div id="mapaCaja" hidden>
+      <h3>Asignar controles</h3>
+      <p class="nota">Pulsa «Asignar» y mueve el fader o pulsa el botón de la controladora.</p>
+      <ul class="lista mapa" id="mapa"></ul>
+    </div>
+  </div>
+
+  <div class="caja" id="salidaCaja" hidden>
+    <h2>Salida de audio</h2>
+    <label for="salidaAudio">Por dónde sale el sonido</label>
+    <select id="salidaAudio"><option value="">La del sistema</option></select>
+    <p class="nota">Elige la tarjeta de la controladora o la de la mesa para que la sala entre por su canal.</p>
+  </div>
+
+  <div class="caja">
+    <h2>Este equipo</h2>
+    <label>Volumen aquí <input type="range" id="vol" min="0" max="1" step="0.01" value="0.8"></label>
+    <label for="yo" class="solo-sala">Soy <select id="yo"><option>Marc</option><option>Carlos</option><option>Invitado</option></select></label>
+    <label class="solo-sala">Retraso de este equipo: <span id="nudgeV">0</span> ms
+      <input type="range" id="nudge" min="-150" max="150" step="1" value="0"></label>
+    <p class="nota solo-sala">Si al tocar juntos notáis un desfase entre casas, moved esto hasta que cuadre.</p>
+    <p class="nota">Mientras suena, la pantalla no se apaga y el navegador pregunta antes de cerrar la pestaña.</p>
+  </div>
+
+  <div class="caja">
+    <h2>Atajos de teclado</h2>
+    <p class="nota">Valen en la cabina, con un teclado conectado.</p>
+    <table>
+      <tr><td>Espacio</td><td>tocar; para parar hay que pulsarlo dos veces</td></tr>
+      <tr><td>M</td><td>mezclar al siguiente estilo</td></tr>
+      <tr><td>R</td><td>romper 4 compases; con Mayús, 8</td></tr>
+      <tr><td>P</td><td>piloto automático</td></tr>
+      <tr><td>1 2 3 4 5</td><td>cortar ritmo, bajo, armonía, melodía y textura del plato A</td></tr>
+      <tr><td>6 7 8 9 0</td><td>lo mismo en el plato B</td></tr>
+      <tr><td>← →</td><td>mover el crossfader</td></tr>
+      <tr><td>N</td><td>siguiente estilo de la lista; con Mayús, el anterior</td></tr>
+      <tr><td>T</td><td>marcar el tempo</td></tr>
+      <tr><td>+ −</td><td>subir o bajar un BPM</td></tr>
+    </table>
+  </div>
+
+  <div class="caja">
+    <h2>Qué hace cada cosa</h2>
+    <p class="nota">«Romper» quita bombo y bajo, sube la tensión en el último compás y vuelve todo de golpe. «Mezclar» carga el siguiente estilo en el plato libre y lo cruza solo: entra la textura, luego el ritmo, cambia el bajo a mitad y el tempo se desliza hasta el nuevo. El piloto hace todo eso solo cada cierto tiempo y lo lleva el equipo que lo enciende.</p>
+    <p class="nota">«Cargar» pone el estilo elegido en «Siguiente estilo» en ese plato, para mezclar a mano con el crossfader. Si el plato está sonando, pide confirmación. «Parar» también la pide en la cabina.</p>
+  </div>
+</div>
 
 <main id="estudio" hidden>
   <section aria-label="Pistas">
@@ -206,28 +373,6 @@ details summary{cursor:pointer;font-weight:700;font-size:20px;min-height:32px}
       </div>
       <div class="teclado" id="teclado" aria-label="Teclado"></div>
       <p class="nota">Con el ordenador también valen las teclas A W S E D F T G Y H U J K. <span class="solo-sala">Lo que tocas aquí lo oye el otro al momento.</span></p>
-    </div>
-
-    <div class="caja" id="midi">
-      <h2>MIDI y controladora</h2>
-      <div class="fila"><button type="button" id="midiOn">Conectar MIDI</button></div>
-      <p class="nota" id="midiMsg">La controladora, el piano o la Microfreak entran por aquí. Las notas tocan la pista elegida en «Suena como»; los faders y botones se asignan abajo.</p>
-      <div class="fila" id="relojFila" hidden>
-        <label for="reloj">Enviar reloj a</label>
-        <select id="reloj"><option value="">Nadie</option></select>
-      </div>
-      <div id="mapaCaja" hidden>
-        <h3>Asignar controles</h3>
-        <p class="nota">Pulsa «Asignar» y mueve el fader o pulsa el botón de la controladora.</p>
-        <ul class="lista mapa" id="mapa"></ul>
-      </div>
-    </div>
-
-    <div class="caja" id="salidaCaja" hidden>
-      <h2>Salida de audio</h2>
-      <label for="salidaAudio">Por dónde sale el sonido</label>
-      <select id="salidaAudio"><option value="">La del sistema</option></select>
-      <p class="nota">Elige la tarjeta de la controladora o la de la mesa para que la sala entre por su canal.</p>
     </div>
 
     <div class="caja" id="muestras">
@@ -251,14 +396,6 @@ details summary{cursor:pointer;font-weight:700;font-size:20px;min-height:32px}
       <textarea id="codigoEscena" class="code" rows="3" spellcheck="false" aria-label="Código de la escena"></textarea>
       <div class="fila"><button type="button" id="importar">Importar</button></div>
       <p class="nota" id="codigoMsg" aria-live="polite"></p>
-    </div>
-
-    <div class="caja">
-      <h2>Ajustes de este equipo</h2>
-      <label>Volumen aquí <input type="range" id="vol" min="0" max="1" step="0.01" value="0.8"></label>
-      <label class="solo-sala">Retraso de este equipo: <span id="nudgeV">0</span> ms
-        <input type="range" id="nudge" min="-150" max="150" step="1" value="0"></label>
-      <p class="nota solo-sala">Si al tocar juntos notáis un desfase entre casas, moved esto hasta que cuadre.</p>
     </div>
 
     <details class="caja" open>
@@ -515,7 +652,7 @@ function initAudio(){
   pendingDecode.splice(0).forEach(f=>f());
   setSink(LS.get('sink',''));
 }
-function paintSound(){const b=$('#sonido');const ok=ctx&&ctx.state==='running';b.textContent=ok?'Sonido activo':'Activar sonido';b.disabled=!!ok}
+function paintSound(){const b=$('#sonido');const ok=ctx&&ctx.state==='running';b.hidden=!!ok||(!ctx&&!S.play.on)}
 const lastG={};
 function chain(tr){
   let c=chains[tr.id];
@@ -721,54 +858,83 @@ function housekeeping(){
 }
 
 /* ---------- cabina: interfaz ---------- */
-function deckHTML(d){return `<article class="plato" data-d="${d}">
-<header><span class="letra">${d}</span><span class="est">—</span><span class="bpmE"></span></header>
+const TK={A:['1','2','3','4','5'],B:['6','7','8','9','0']};
+function deckHTML(d){return `<article class="plato" data-d="${d}" data-aire="espera" aria-label="Plato ${d}">
+<header><span class="letra" aria-hidden="true">${d}</span>
+ <div class="quien"><span class="est">—</span><span class="sub"><span class="aire"></span><span class="bpmE"></span></span></div>
+ <button type="button" class="cargar">Cargar</button></header>
 <div class="nivel" aria-hidden="true"><i></i></div>
-${CAPAS.map(k=>`<div class="capa"><button type="button" class="kill" data-capa="${k}" aria-pressed="true">${CAPA_N[k]}</button><input type="range" min="0" max="1" step="0.01" data-capa="${k}" aria-label="${CAPA_N[k]} del plato ${d}"></div>`).join('')}
-<div class="fila">
- <label>Volumen del plato<input type="range" class="dvol" min="0" max="1" step="0.01"></label>
- <label>Filtro: graves ← → agudos<input type="range" class="filt" min="0" max="1" step="0.01"></label>
+${CAPAS.map((k,i)=>`<div class="capa"><button type="button" class="kill" data-capa="${k}" aria-pressed="true" aria-label="${CAPA_N[k]} del plato ${d}"><span class="kn">${CAPA_N[k]}</span><span class="tk" aria-hidden="true">${TK[d][i]}</span></button><input type="range" class="fd" min="0" max="1" step="0.01" data-capa="${k}" aria-label="Nivel de ${CAPA_N[k].toLowerCase()} del plato ${d}"></div>`).join('')}
+<div class="dos">
+ <label>Volumen<input type="range" class="fd dvol" min="0" max="1" step="0.01" aria-label="Volumen del plato ${d}"></label>
+ <label><span>Filtro: <span class="filtV">abierto</span></span><input type="range" class="fd bip filt" min="0" max="1" step="0.01" aria-label="Filtro del plato ${d}: graves a la izquierda, agudos a la derecha"></label>
 </div>
-<label>Cargar estilo en ${d}<select class="cargar"></select></label>
 </article>`}
-$('#platos').innerHTML=deckHTML('A')+deckHTML('B');
+$('#mando').insertAdjacentHTML('beforebegin',deckHTML('A'));$('#mando').insertAdjacentHTML('afterend',deckHTML('B'));
+$('#celdas').innerHTML='<i></i>'.repeat(16);
 const touchT={};
-function setVal(el,v){if(el===document.activeElement&&now()-(touchT[el.dataset.capa+el.className]||0)<800)return;if(+el.value!==v)el.value=v}
+function setVal(el,v){if(el===document.activeElement&&now()-(touchT[el.dataset.capa+el.className]||0)<800)return;if(+el.value!==v)el.value=v;el.style.setProperty('--v',v)}
+const AIRE={suena:'Suena',espera:'En espera',entra:'Entrando',sale:'Saliendo',lista:'Preparado'};
+function aire(d,pos){const tm=mv('trans');
+  if(pos==null)return audible()===d?'lista':'espera';
+  if(tm)return pos<tm.c0?(d===tm.from?'suena':'espera'):d===tm.to?'entra':d===tm.from?'sale':'espera';
+  return xfG(d)*mv(d+'.vol',1)>.03?'suena':'espera';
+}
+function sigId(){const id=mv('cola','');return styleById(id)&&id!==mv(audible()+'.estilo')?id:null}
+const filtTxt=f=>f<.48?'solo graves':f>.52?'solo agudos':'abierto';
+let ver=null,lastTk='',armC=null,armCT=null,nComp=[8,16,32].includes(LS.get('compases',16))?LS.get('compases',16):16;
 function paintCabina(){
+  const tm=mv('trans'),cola=styleById(mv('cola',''));
+  if(!ver)ver=audible();
+  const tk=tm?tm.c0+tm.to:'';if(tk&&tk!==lastTk)ver=tm.to;lastTk=tk;
+  $('#platos').dataset.ver=ver;
   for(const d of ['A','B']){const box=document.querySelector(`.plato[data-d="${d}"]`);
     const st=styleById(mv(d+'.estilo'));const has=S.tracks.some(t=>t.deck===d);
-    box.querySelector('.est').textContent=st?st.name:has?'Sesión propia':'Vacío';
+    const nom=st?st.name:has?'Sesión propia':'Vacío';
+    box.querySelector('.est').textContent=nom;
     box.querySelector('.bpmE').textContent=st?st.bpm+' BPM':'';
-    CAPAS.forEach(k=>{box.querySelector(`.kill[data-capa="${k}"]`).setAttribute('aria-pressed',String(!mv(d+'.'+k+'.k',false)));
+    CAPAS.forEach(k=>{const off=mv(d+'.'+k+'.k',false),kb=box.querySelector(`.kill[data-capa="${k}"]`);
+      kb.setAttribute('aria-pressed',String(!off));kb.parentNode.classList.toggle('fuera',off);
       setVal(box.querySelector(`input[data-capa="${k}"]`),mv(d+'.'+k,1))});
-    setVal(box.querySelector('.filt'),mv(d+'.filt',.5));setVal(box.querySelector('.dvol'),mv(d+'.vol',1));
-    const sel=box.querySelector('.cargar'),h='<option value="">Elige uno…</option>'+allStyles().map(s=>`<option value="${esc(s.id)}">${esc(s.name)} · ${esc(s.bpm)}</option>`).join('');
-    if(document.activeElement!==sel&&sel.dataset.h!==h){sel.innerHTML=h;sel.dataset.h=h}
+    const f=mv(d+'.filt',.5);setVal(box.querySelector('.filt'),f);box.querySelector('.filtV').textContent=filtTxt(f);
+    setVal(box.querySelector('.dvol'),mv(d+'.vol',1));
+    const cb=box.querySelector('.cargar');cb.disabled=!cola||!!tm;
+    cb.textContent=armC===d?'Está sonando. ¿Cargar?':cola?'Cargar '+cola.name:'Cargar';
+    const vb=document.querySelector(`.ver [data-ver="${d}"]`);vb.setAttribute('aria-pressed',String(ver===d));vb.querySelector('.vn').textContent=nom;
   }
   setVal($('#xf'),mv('xf',0));
-  const cola=mv('cola','');
+  const cid=mv('cola','');
   const eh=allStyles().map(s=>{const en=['A','B'].filter(d=>mv(d+'.estilo')===s.id);
-    return `<button type="button" data-estilo="${esc(s.id)}" aria-pressed="${s.id===cola}"><b>${esc(s.name)}</b><span>${esc(s.bpm)} BPM · ${esc(s.desc)}${en.length?' · en '+en.join(' y '):''}</span></button>`}).join('');
+    return `<button type="button" data-estilo="${esc(s.id)}" aria-pressed="${s.id===cid}" title="${esc(s.desc)}" aria-label="${esc(s.name)}, ${esc(s.bpm)} BPM${en.length?', cargado en '+en.join(' y '):''}"><b>${esc(s.name)}</b>${en.map(d=>`<span class="en" data-d="${d}">${d}</span>`).join('')}<span class="bp">${esc(s.bpm)}</span></button>`}).join('');
   if(eh!==lastEh){const f=document.activeElement?.dataset?.estilo;$('#estilos').innerHTML=eh;lastEh=eh;if(f)$('#estilos').querySelector(`[data-estilo="${CSS.escape(f)}"]`)?.focus()}
   const a=mv('auto');$('#piloto').setAttribute('aria-pressed',String(!!a));
-  $('#piloto').textContent=a?(a.by===TAB?'Piloto automático: encendido':'Piloto: lo lleva '+a.quien):'Piloto automático';
-  $('#mezclar').disabled=!!mv('trans');
+  $('#piloto').textContent=a?(a.by===TAB?'Piloto: encendido':'Piloto: lo lleva '+a.quien):'Piloto automático';
+  $('#mezclar').disabled=!!tm;
+  if(!tm){const sg=sigId();$('#mezclarT').textContent=sg?'Mezclar a '+styleById(sg).name:'Mezclar al azar'}
+  document.querySelectorAll('#compases button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.n===nComp)));
   if(!$('#estudio').hidden)titles();
 }
 function titles(){['A','B'].forEach(d=>{const st=styleById(mv(d+'.estilo'));$('#titulo'+d).textContent='Plato '+d+(st?' · '+st.name:'')})}
 function nameOf(d){return styleById(mv(d+'.estilo'))?.name||'plato '+d}
-let lastProg='',lastEh='';
+let lastProg='',lastEh='',lastAire='',lastMz='';
 function paintProgress(){
   const pos=S.play.on?posNow():null;let txt='',p=0;
   const tm=mv('trans'),bk=mv('brk'),a=mv('auto');
+  const sg=sigId(),sig=sg?' Siguiente: '+styleById(sg).name+'.':'';
   if(pos!=null&&tm){if(pos<tm.c0)txt=`La mezcla de ${nameOf(tm.from)} a ${nameOf(tm.to)} empieza en ${Math.ceil(tm.c0-pos)} ${Math.ceil(tm.c0-pos)===1?'compás':'compases'}.`;
     else{p=Math.min(1,(pos-tm.c0)/tm.n);txt=`Mezclando ${nameOf(tm.from)} → ${nameOf(tm.to)}: compás ${Math.min(tm.n,Math.floor(pos-tm.c0)+1)} de ${tm.n}.`}}
   else if(pos!=null&&bk&&pos<bk.c0+bk.n){if(pos<bk.c0)txt='El corte entra en el próximo compás.';else{p=(pos-bk.c0)/bk.n;const r=Math.ceil(bk.c0+bk.n-pos);txt=`Corte: todo vuelve en ${r} ${r===1?'compás':'compases'}.`}}
-  else if(pos!=null&&a){const r=Math.max(0,Math.ceil(a.next-pos));txt=`Piloto: próxima mezcla en ${r} compases.`}
-  else txt=S.play.on?'Sonando '+nameOf(audible())+'.':'Pulsa «Tocar» para empezar.';
+  else if(pos!=null&&a){const r=Math.max(0,Math.ceil(a.next-pos));txt=`Suena ${nameOf(audible())}. El piloto mezcla en ${r} ${r===1?'compás':'compases'}.`}
+  else txt=S.play.on?'Suena '+nameOf(audible())+'.'+sig:'Parado. Empieza con '+nameOf(audible())+'.'+sig;
   if(txt!==lastProg){$('#progreso').textContent=txt;lastProg=txt}
   $('#barra').style.transform=`scaleX(${p.toFixed(3)})`;
+  const mz=tm?(pos!=null&&pos>=tm.c0?`Mezclando ${Math.min(tm.n,Math.floor(pos-tm.c0)+1)} de ${tm.n}`:'Empieza en '+Math.max(1,Math.ceil(tm.c0-(pos??tm.c0)))):'';
+  if(mz!==lastMz){lastMz=mz;if(mz)$('#mezclarT').textContent=mz;else paintCabina()}
   if(pos!=null&&tm&&pos>=tm.c0&&document.activeElement!==$('#xf'))$('#xf').value=tm.to==='B'?p:1-p;
+  const ai=aire('A',pos)+aire('B',pos);
+  if(ai!==lastAire){lastAire=ai;for(const d of ['A','B']){const s=aire(d,pos);
+    const box=document.querySelector(`.plato[data-d="${d}"]`);box.dataset.aire=s;box.querySelector('.aire').textContent=AIRE[s];
+    const vb=document.querySelector(`.ver [data-ver="${d}"]`);vb.dataset.aire=s;vb.querySelector('.ve').textContent=AIRE[s]}}
   if(pos!=null){for(const d of ['A','B']){let s=0,n=0;S.tracks.forEach(t=>{if(t.deck===d&&!t.mute){s+=mixGain(t,pos,true);n++}});
     document.querySelector(`.plato[data-d="${d}"] .nivel i`).style.transform=`scaleX(${n?Math.min(1,s/n).toFixed(3):0})`}}
   else document.querySelectorAll('.nivel i').forEach(i=>i.style.transform='scaleX(0)');
@@ -776,16 +942,25 @@ function paintProgress(){
 $('#platos').addEventListener('input',e=>{
   const box=e.target.closest('.plato');if(!box)return;const d=box.dataset.d,el=e.target;
   touchT[el.dataset.capa+el.className]=now();
+  if(el.classList.contains('filt')&&Math.abs(el.value-.5)<.03)el.value=.5;
+  el.style.setProperty('--v',el.value);
   if(el.dataset.capa)setMix(d+'.'+el.dataset.capa,+el.value);
   else if(el.classList.contains('filt'))setMix(d+'.filt',+el.value);
   else if(el.classList.contains('dvol'))setMix(d+'.vol',+el.value);
-  else if(el.classList.contains('cargar')&&el.value){initAudio();loadStyle(d,el.value);el.value='';el.blur()}
 });
-$('#platos').addEventListener('click',e=>{const b=e.target.closest('.kill');if(!b)return;const d=b.closest('.plato').dataset.d;const k=d+'.'+b.dataset.capa+'.k';setMix(k,!mv(k,false))});
+$('#platos').addEventListener('click',e=>{
+  const cb=e.target.closest('.cargar');
+  if(cb){const d=cb.closest('.plato').dataset.d,id=mv('cola','');if(!styleById(id)||mv('trans'))return;
+    clearTimeout(armCT);
+    if(S.play.on&&aire(d,posNow())!=='espera'&&armC!==d){armC=d;paintCabina();armCT=setTimeout(()=>{armC=null;paintCabina()},3000);return}
+    armC=null;initAudio();loadStyle(d,id);return}
+  const b=e.target.closest('.kill');if(!b)return;const d=b.closest('.plato').dataset.d;const k=d+'.'+b.dataset.capa+'.k';setMix(k,!mv(k,false))});
 $('#platos').addEventListener('dblclick',e=>{const el=e.target.closest('.filt');if(el){const d=el.closest('.plato').dataset.d;setMix(d+'.filt',.5)}});
+$('#ver').addEventListener('click',e=>{const b=e.target.closest('[data-ver]');if(b){ver=b.dataset.ver;paintCabina()}});
 $('#xf').addEventListener('input',e=>{touchT['undefined'+e.target.className]=now();setMix('xf',+e.target.value)});
 $('#estilos').addEventListener('click',e=>{const b=e.target.closest('[data-estilo]');if(b)setMix('cola',b.dataset.estilo)});
-$('#mezclar').addEventListener('click',()=>{initAudio();startMix(+$('#compases').value)});
+$('#compases').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b){nComp=+b.dataset.n;LS.set('compases',nComp);paintCabina()}});
+$('#mezclar').addEventListener('click',()=>{initAudio();startMix(nComp)});
 document.querySelectorAll('[data-romper]').forEach(b=>b.addEventListener('click',()=>{initAudio();romper(+b.dataset.romper)}));
 $('#piloto').addEventListener('click',()=>{
   initAudio();
@@ -798,7 +973,7 @@ $('#cada').addEventListener('change',e=>{const a=mv('auto');if(a&&a.by===TAB)set
 
 /* ---------- vistas ---------- */
 function route(){const v=location.hash==='#estudio'?'estudio':'cabina';
-  $('#cabina').hidden=v!=='cabina';$('#estudio').hidden=v!=='estudio';
+  $('#cabina').hidden=v!=='cabina';$('#estudio').hidden=v!=='estudio';document.body.classList.toggle('en-cabina',v==='cabina');desarmar();
   $('#vCabina').toggleAttribute('aria-current',v==='cabina');$('#vEstudio').toggleAttribute('aria-current',v==='estudio');
   if(v==='cabina'){$('#vCabina').setAttribute('aria-current','page')}else{$('#vEstudio').setAttribute('aria-current','page');titles();S.tracks.forEach(t=>drawEvents(t,true))}
 }
@@ -873,16 +1048,24 @@ function drawEvents(tr,force){
   row.innerHTML=evs.map(e=>`<span class="e" style="left:${e.s*100}%;width:calc(${(e.e-e.s)*100}% - 2px)">${(e.e-e.s)>.07?esc(e.v):''}</span>`).join('');
   shown[tr.id]={key,evs,els:[...row.children]};
 }
+const RM=matchMedia('(prefers-reduced-motion: reduce)');
+let lastPos='',lastCel=-2;
+function posTxt(t){if(t!==lastPos){lastPos=t;$('#pos').textContent=t}}
+function paintFrase(i,f){const box=$('#celdas');
+  if(i!==lastCel){lastCel=i;[...box.children].forEach((c,k)=>{c.className=k<i?'h':k===i?'a':''});
+    $('#quedan').textContent=i<0?'':16-i===1?'falta 1':'faltan '+(16-i)}
+  if(i>=0)box.style.setProperty('--f',RM.matches?1:f.toFixed(3));
+}
 function frame(){
   const st=$('#estudio');
   const playing=ctx&&S.play.on&&off!=null;
   const pos=playing?cycAt(ctx.currentTime-(ctx.outputLatency||0)):null;
   if(pos!=null&&pos>=0){const p=pos-Math.floor(pos);
-    $('#pos').textContent='compás '+(Math.floor(pos)+1)+' · '+(Math.floor(p*4)+1);
+    posTxt('Compás '+(Math.floor(pos)+1));paintFrase(Math.floor(pos)%16,p);
     if(!st.hidden){st.style.setProperty('--p',p.toFixed(4));
       S.tracks.forEach(tr=>{drawEvents(tr);const sh=shown[tr.id];if(sh)sh.evs.forEach((e,i)=>sh.els[i]?.classList.toggle('on',p>=e.s&&p<e.e&&!tr.mute))})}
-  }else if(pos!=null){$('#pos').textContent='entra en '+Math.max(1,Math.ceil(T(0)-(ctx.currentTime+off)))+' s'}
-  else{st.style.setProperty('--p',0);$('#pos').textContent=S.play.on?'sonando en la sala: activa el sonido':'parado'}
+  }else if(pos!=null){posTxt('Entra en '+Math.max(1,Math.ceil(T(0)-(ctx.currentTime+off)))+' s');paintFrase(-1,0)}
+  else{st.style.setProperty('--p',0);posTxt(S.play.on?'Suena en la sala: activa el sonido':'Parado');paintFrase(-1,0)}
   if(S.play.ramp&&document.activeElement!==$('#bpm'))$('#bpm').value=Math.round(bpmAt(S.play.on?posNow():0));
   paintProgress();
   requestAnimationFrame(frame);
@@ -935,15 +1118,31 @@ function setPlay(p,local){
   S.play={on:!!p.on,t0:+p.t0||0,bpm:Math.min(220,Math.max(40,+p.bpm||122)),u:+p.u||0,ramp:validRamp(p.ramp)};
   if(S.play.t0!==t0||!S.play.on)qFrom=null;
   if(was&&!S.play.on)clockStop();
-  $('#play').textContent=S.play.on?'Parar':'Tocar';
+  if(!S.play.on)desarmar();paintPlay();paintSound();despierta();
   if(document.activeElement!==$('#bpm'))$('#bpm').value=Math.round(S.play.bpm);
   if(local){emit('transporte',S.play);if(db&&dbReady)queue('sala/transporte',{...S.play});localSave()}
 }
+let armP=0,armPT=null;
+function desarmar(){clearTimeout(armPT);armP=0;paintPlay()}
+function paintPlay(){const b=$('#play');b.textContent=S.play.on?(armP?'¿Seguro? Parar':'Parar'):'Tocar';
+  b.classList.toggle('prim',!S.play.on);b.classList.toggle('sonando',S.play.on&&!armP);b.classList.toggle('armado',!!armP)}
 $('#play').addEventListener('click',()=>{
   initAudio();
-  if(S.play.on){setPlay({...S.play,on:false,u:now()},true);if(mv('trans'))setMix('trans',null);if(mv('auto'))setMix('auto',null)}
+  if(S.play.on){
+    if(!$('#cabina').hidden){
+      if(!armP){armP=now();paintPlay();clearTimeout(armPT);armPT=setTimeout(desarmar,3000);return}
+      if(now()-armP<350)return;
+    }
+    desarmar();setPlay({...S.play,on:false,u:now()},true);if(mv('trans'))setMix('trans',null);if(mv('auto'))setMix('auto',null)}
   else setPlay({on:true,t0:now()+250,bpm:S.play.ramp?S.play.ramp.b1:S.play.bpm,u:now(),ramp:null},true);
 });
+let wl=null;
+async function despierta(){
+  try{if(S.play.on&&!wl&&navigator.wakeLock&&document.visibilityState==='visible'){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}
+    else if(!S.play.on&&wl){const w=wl;wl=null;await w.release()}}catch{}
+}
+document.addEventListener('visibilitychange',despierta);
+addEventListener('beforeunload',e=>{if(S.play.on){e.preventDefault();e.returnValue=''}});
 function setBpm(n){
   n=Math.round(Math.min(220,Math.max(40,n)));if(!n)return;
   if(!S.play.ramp&&n===S.play.bpm)return;
@@ -1062,9 +1261,9 @@ function accion(id,v,press){
   if(/^[AB]\.|^xf$/.test(id)){if(/\.k$/.test(id)){if(press)setMix(id,!mv(id,false))}else setMix(id,v);return}
   if(!press)return;initAudio();
   const list=allStyles(),i=list.findIndex(s=>s.id===mv('cola'));
-  if(id==='play')$('#play').click();
+  if(id==='play'){if(S.play.on)armP=now()-1000;$('#play').click()}
   else if(id==='romper4')romper(4);else if(id==='romper8')romper(8);
-  else if(id==='mezclar')startMix(+$('#compases').value);
+  else if(id==='mezclar')startMix(nComp);
   else if(id==='piloto')$('#piloto').click();
   else if(id==='cargarA'||id==='cargarB'){const c=mv('cola');if(styleById(c))loadStyle(id.slice(-1),c)}
   else if(id==='estiloMas')setMix('cola',list[(i+1)%list.length].id);
@@ -1079,6 +1278,29 @@ function onMidi(e){const [st,d1,d2]=e.data;const ty=st&0xf0;
   if(id){if(ty===0xb0)accion(id,d2/127,d2>63);else if(ty===0x90&&d2>0)accion(id,1,true);return}
   if(ty===0x90&&d2>0)noteOn(d1,d2/127,'m'+d1);else if(ty===0x80||(ty===0x90&&d2===0))noteOff('m'+d1);
 }
+
+/* ---------- atajos de teclado de la cabina ---------- */
+const TECLAS={m:'mezclar',p:'piloto',t:'tap',n:'estiloMas',N:'estiloMenos',r:'romper4',R:'romper8'};
+const libre=e=>!$('#cabina').hidden&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.target.closest?.('textarea,select,input:not([type=range]),#ajustes');
+addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!$('#ajustes').hidden){ajustes(false);return}
+  if(!libre(e))return;const k=e.key;
+  if(k===' '){e.preventDefault();if(!e.repeat)accion('play',1,true);return}
+  if((k==='ArrowLeft'||k==='ArrowRight')&&e.target.type!=='range'){e.preventDefault();accion('xf',Math.min(1,Math.max(0,Math.round((mv('xf',0)+(k==='ArrowLeft'?-.05:.05))*100)/100)),true);return}
+  if(k==='+'||k==='='){$('#bpmMas').click();return}
+  if(k==='-'){$('#bpmMenos').click();return}
+  if(e.repeat)return;
+  const n='1234567890'.indexOf(k);
+  if(n>=0)accion((n<5?'A.':'B.')+CAPAS[n%5]+'.k',1,true);
+  else if(TECLAS[k]||TECLAS[k.toLowerCase()])accion(TECLAS[k]||TECLAS[k.toLowerCase()],1,true);
+});
+addEventListener('keyup',e=>{if(e.key===' '&&libre(e))e.preventDefault()});
+
+/* ---------- ajustes de cabina ---------- */
+function ajustes(on){const c=$('#ajustes'),b=$('#ajustesBtn');c.hidden=!on;b.setAttribute('aria-expanded',String(on));
+  if(on)$('#ajustesX').focus();else{if(aprendiendo){aprendiendo=null;paintMapa()}b.focus()}}
+$('#ajustesBtn').addEventListener('click',()=>ajustes($('#ajustes').hidden));
+$('#ajustesX').addEventListener('click',()=>ajustes(false));
 
 /* ---------- salida de audio ---------- */
 async function paintSalidas(){
