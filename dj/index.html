@@ -142,6 +142,9 @@ body.en-cabina .trans{position:sticky;top:0;padding:8px 0}
 .plato[data-aire=suena] .sub,.plato[data-aire=entra] .sub,.plato[data-aire=sale] .sub{color:var(--dark)}
 .plato .cargar{flex:0 1 auto;max-width:48%;font-size:15px;line-height:1.15;padding:4px 12px}
 .plato .cargar[disabled]{visibility:hidden}
+.grv6{margin:0;padding-left:18px;display:grid;gap:4px}
+.plato .cue{flex:none;font-size:15px;line-height:1.15;padding:4px 12px}
+body:not(.cue4) .plato .cue{display:none}
 .nivel{height:6px;background:var(--pan2);border-radius:3px;overflow:hidden}
 .nivel i{display:block;height:100%;background:var(--c);transform-origin:left;transform:scaleX(0)}
 .capa{display:grid;grid-template-columns:116px minmax(0,1fr);gap:12px;align-items:center}
@@ -337,6 +340,19 @@ input[type=range].fd{-webkit-appearance:none;appearance:none;background:transpar
       <label for="reloj">Enviar reloj a</label>
       <select id="reloj"><option value="">Nadie</option></select>
     </div>
+    <div id="grv6Caja" hidden>
+      <h3>DDJ-GRV6: lista sin asignar nada</h3>
+      <ul class="nota grv6">
+        <li>Crossfader, faders de canal y Sound Color FX: crossfader, volumen y filtro de cada plato.</li>
+        <li>Agudos, medios y graves: melodía, armonía y bajo. Trim: ritmo. Gain del Groove Circuit: textura. Del todo a la izquierda la capa calla; del centro a la derecha suena entera.</li>
+        <li>Pads 1 a 5: cortar ritmo, bajo, armonía, melodía y textura. Pads 6 y 7: romper 4 y 8. Pad 8: mezclar.</li>
+        <li>Shift + pads: elegir el siguiente estilo (plato izquierdo, los ocho primeros; derecho, los siguientes).</li>
+        <li>Selector giratorio: cambiar el siguiente estilo. Pulsarlo: cargarlo en el plato en espera. LOAD: cargarlo en ese plato, nunca en el que suena.</li>
+        <li>PLAY en el plato que suena: tocar o parar. PLAY o BEAT SYNC en el plato en espera: mezclar hacia él.</li>
+        <li>CUE de canal: ese plato en los auriculares. Master level, headphones level y mix: volumen general y auriculares.</li>
+      </ul>
+      <p class="nota">Lo que asignes abajo manda sobre esto.</p>
+    </div>
     <div id="mapaCaja" hidden>
       <h3>Asignar controles</h3>
       <p class="nota" id="midiUlt" aria-live="off">Mueve algo en la controladora y aquí verás qué llega.</p>
@@ -359,6 +375,14 @@ input[type=range].fd{-webkit-appearance:none;appearance:none;background:transpar
     <label for="salidaAudio">Por dónde sale el sonido</label>
     <select id="salidaAudio"><option value="">La del sistema</option></select>
     <p class="nota">Elige la tarjeta de la controladora o la de la mesa para que la sala entre por su canal.</p>
+    <div id="previaCaja" hidden>
+      <h3>Auriculares</h3>
+      <p class="nota" id="previaMsg"></p>
+      <div id="previaCtl" hidden>
+        <label>Auriculares: plato en previa ← → máster<input type="range" id="hpMix" min="0" max="1" step="0.01"></label>
+        <label>Volumen de auriculares<input type="range" id="hpVol" min="0" max="1" step="0.01"></label>
+      </div>
+    </div>
   </div>
 
   <div class="caja">
@@ -673,7 +697,8 @@ function compile(tr){
 }
 
 /* ---------- audio ---------- */
-let ctx=null,master,dly,dlyFb,noise,off=null,fxBus;
+let ctx=null,master,dly,dlyFb,noise,off=null,fxBus,outComp,mSt,hpCue,hpMst,hpVol,merger=null,cue4=false;
+const cueOn={A:false,B:false},cueDecks={};
 const chains={},decks={};
 const samples={},sampleMeta={};
 function initAudio(){
@@ -682,27 +707,63 @@ function initAudio(){
   if(!AC){$('#estado').textContent='Este navegador no puede generar sonido.';return}
   ctx=new AC({latencyHint:'interactive'});
   const comp=ctx.createDynamicsCompressor();comp.threshold.value=-12;comp.ratio.value=4;
-  master=ctx.createGain();master.gain.value=+$('#vol').value;master.connect(comp);comp.connect(ctx.destination);
+  master=ctx.createGain();master.gain.value=+$('#vol').value;master.connect(comp);outComp=comp;
   dly=ctx.createDelay(2);dlyFb=ctx.createGain();dlyFb.gain.value=.38;
   const df=ctx.createBiquadFilter();df.frequency.value=2800;
   dly.connect(df);df.connect(dlyFb);dlyFb.connect(dly);df.connect(master);
   noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
-  for(const k of ['A','B']){const lp=filt('lowpass',22000,.8),hp=filt('highpass',20,.8);lp.connect(hp);hp.connect(master);decks[k]={lp,hp,l:-1,h:-1}}
+  const st2=g=>{g.channelCount=2;g.channelCountMode='explicit';g.channelInterpretation='speakers';return g};
+  hpVol=st2(ctx.createGain());hpVol.gain.value=LS.get('hpVol',.8);
+  const hpBus=ctx.createGain();hpBus.connect(hpVol);
+  hpCue=G(hpBus,1-LS.get('hpMix',.5));hpMst=G(hpBus,LS.get('hpMix',.5));
+  mSt=st2(ctx.createGain());
+  for(const k of ['A','B']){const lp=filt('lowpass',22000,.8),hp=filt('highpass',20,.8);lp.connect(hp);hp.connect(master);
+    const an=ctx.createAnalyser();an.fftSize=256;hp.connect(an);decks[k]={lp,hp,an,l:-1,h:-1};
+    const clp=filt('lowpass',22000,.8),chp=filt('highpass',20,.8);clp.connect(chp);chp.connect(hpCue);cueDecks[k]={lp:clp,hp:chp}}
+  routeOut();ctx.addEventListener?.('sinkchange',routeOut);
   fxBus=G(master,.7);
   ctx.onstatechange=paintSound;ctx.resume();paintSound();
   pendingDecode.splice(0).forEach(f=>f());
   setSink(LS.get('sink',''));
 }
+function routeOut(){
+  if(!ctx||!outComp)return;
+  try{outComp.disconnect()}catch{}try{mSt.disconnect()}catch{}try{hpVol.disconnect()}catch{}if(merger){try{merger.disconnect()}catch{}merger=null}
+  const dst=ctx.destination;cue4=(dst.maxChannelCount||2)>=4;
+  outComp.connect(hpMst);
+  if(cue4){try{dst.channelCount=4;dst.channelCountMode='explicit';dst.channelInterpretation='discrete';
+    merger=ctx.createChannelMerger(4);outComp.connect(mSt);
+    const sm=ctx.createChannelSplitter(2);mSt.connect(sm);sm.connect(merger,0,0);sm.connect(merger,1,1);
+    const sh=ctx.createChannelSplitter(2);hpVol.connect(sh);sh.connect(merger,0,2);sh.connect(merger,1,3);
+    merger.connect(dst)}catch{cue4=false;try{mSt.disconnect()}catch{}try{hpVol.disconnect()}catch{}if(merger){try{merger.disconnect()}catch{}merger=null}}}
+  if(!cue4){try{dst.channelCount=2;dst.channelInterpretation='speakers'}catch{}outComp.connect(dst)}
+  document.body.classList.toggle('cue4',cue4);paintPrevia();
+}
+function paintPrevia(){
+  if(!ctx)return;$('#previaCaja').hidden=false;$('#previaCtl').hidden=!cue4;
+  $('#previaMsg').textContent=cue4?'Esta salida tiene 4 canales: 1 y 2 son el máster, 3 y 4 los auriculares. Pulsa «Auriculares» en un plato para escucharlo antes de meterlo.':'Para escuchar un plato en los auriculares antes de meterlo, elige una salida de 4 canales, como la tarjeta de la DDJ-GRV6.';
+  $('#hpMix').value=hpMst?hpMst.gain.value:.5;$('#hpVol').value=hpVol?hpVol.gain.value:.8;
+  document.querySelectorAll('.plato').forEach(b=>b.querySelector('.cue').setAttribute('aria-pressed',String(cue4&&cueOn[b.dataset.d])));
+}
+function setCue(d,v){cueOn[d]=!!v;paintPrevia()}
+function setHp(mix,vol){if(!ctx)return;const t=ctx.currentTime;
+  if(mix!=null){hpMst.gain.setTargetAtTime(mix,t,.02);hpCue.gain.setTargetAtTime(1-mix,t,.02);LS.set('hpMix',mix);if(document.activeElement!==$('#hpMix'))$('#hpMix').value=mix}
+  if(vol!=null){hpVol.gain.setTargetAtTime(vol,t,.02);LS.set('hpVol',vol);if(document.activeElement!==$('#hpVol'))$('#hpVol').value=vol}}
+$('#hpMix').addEventListener('input',e=>setHp(+e.target.value,null));
+$('#hpVol').addEventListener('input',e=>setHp(null,+e.target.value));
+const layerG=tr=>mv(tr.deck+'.'+tr.capa+'.k',false)?0:mv(tr.deck+'.'+tr.capa,1);
+const cueHears=tr=>cue4&&cueOn[tr.deck]&&!tr.mute;
 function paintSound(){const b=$('#sonido');const ok=ctx&&ctx.state==='running';b.hidden=!!ok||(!ctx&&!S.play.on)}
-const lastG={};
+const lastG={},lastC={};
 function chain(tr){
   let c=chains[tr.id];
-  if(!c){c={in:ctx.createGain(),live:ctx.createGain(),f:ctx.createBiquadFilter(),send:ctx.createGain(),d:null};
-    c.in.gain.value=0;c.in.connect(c.f);c.live.connect(c.f);c.send.connect(dly);chains[tr.id]=c;lastG[tr.id]=-1}
-  if(c.d!==tr.deck){if(c.d)c.f.disconnect();c.f.connect(c.send);c.f.connect(decks[tr.deck].lp);c.d=tr.deck}
+  if(!c){c={src:ctx.createGain(),in:ctx.createGain(),live:ctx.createGain(),f:ctx.createBiquadFilter(),send:ctx.createGain(),cue:ctx.createGain(),cf:ctx.createBiquadFilter(),d:null};
+    c.in.gain.value=0;c.cue.gain.value=0;c.src.connect(c.in);c.src.connect(c.cue);c.cue.connect(c.cf);
+    c.in.connect(c.f);c.live.connect(c.f);c.send.connect(dly);chains[tr.id]=c;lastG[tr.id]=-1;lastC[tr.id]=-1}
+  if(c.d!==tr.deck){if(c.d){c.f.disconnect();c.cf.disconnect()}c.f.connect(c.send);c.f.connect(decks[tr.deck].lp);c.cf.connect(cueDecks[tr.deck].lp);c.d=tr.deck}
   const t=ctx.currentTime;
   c.live.gain.setTargetAtTime(tr.vol*tr.vol*1.2,t,.02);
-  c.f.frequency.setTargetAtTime(60*2**(tr.cut*8),t,.02);
+  c.f.frequency.setTargetAtTime(60*2**(tr.cut*8),t,.02);c.cf.frequency.setTargetAtTime(60*2**(tr.cut*8),t,.02);
   c.send.gain.setTargetAtTime(tr.eco*.8,t,.02);
   return c;
 }
@@ -760,7 +821,7 @@ function playSample(buf,dest,t,rate,vel,tr){
   const len=Math.min(buf.duration/rate,.08+tr.cola*6);g.gain.setValueAtTime(vel,t);g.gain.setTargetAtTime(0,t+len-.03,.01);s.start(t);s.stop(t+len+.1);return null;
 }
 function trigger(tr,v,t,d,vel=.8){
-  const dest=chain(tr).in;
+  const dest=chain(tr).src;
   if(isKit(tr.inst)){if(samples[v])playSample(samples[v],dest,t,1,vel,tr);else drum(v,dest,t,vel,tr,tr.inst==='kit808');return null}
   const m=toMidi(tr,v);if(m==null)return null;
   return voice(tr,dest,t,m,vel,d);
@@ -816,7 +877,7 @@ function tick(){
     if(tr.mute||!asts[tr.id])continue;
     for(let c=Math.floor(a);c<b;c++){if(c<0)continue;
       for(const ev of query(asts[tr.id],c)){const abs=c+ev.s;if(abs<a||abs>=b)continue;
-        if(mixGain(tr,abs,false)<.001)continue;
+        if(mixGain(tr,abs,false)<.001&&!(cueHears(tr)&&mixGain(tr,abs,true)<.001&&layerG(tr)>.001))continue;
         const at=timeAt(abs);if(at<t-.02)continue;
         trigger(tr,ev.v,Math.max(at,t),T(c+ev.e)-T(abs))}}
   }
@@ -836,13 +897,15 @@ function applyMix(){
   const t=ctx.currentTime,pos=S.play.on&&off!=null?cycAt(t):0;
   for(const tr of S.tracks){const c=chains[tr.id];if(!c)continue;
     const g=tr.vol*tr.vol*1.2*mixGain(tr,pos,true);
-    if(Math.abs(lastG[tr.id]-g)>.002){c.in.gain.setTargetAtTime(g,t,.04);lastG[tr.id]=g}}
+    if(Math.abs(lastG[tr.id]-g)>.002){c.in.gain.setTargetAtTime(g,t,.04);lastG[tr.id]=g}
+    const cg=cueHears(tr)?tr.vol*tr.vol*1.2*layerG(tr):0;
+    if(Math.abs(lastC[tr.id]-cg)>.002){c.cue.gain.setTargetAtTime(cg,t,.04);lastC[tr.id]=cg}}
   const tm=mv('trans');
   for(const d of ['A','B']){const f=mv(d+'.filt',.5),k=decks[d];
     const lp=f<.48?150*2**(f/.48*7):22000;let hp=f>.52?20*2**((f-.52)/.48*5.6):20;
     if(tm&&tm.from===d)hp=Math.max(hp,20*2**(ramp((pos-tm.c0)/tm.n,.6,1)*5));
-    if(Math.abs(k.l-lp)>1){k.lp.frequency.setTargetAtTime(lp,t,.05);k.l=lp}
-    if(Math.abs(k.h-hp)>1){k.hp.frequency.setTargetAtTime(hp,t,.05);k.h=hp}}
+    if(Math.abs(k.l-lp)>1){k.lp.frequency.setTargetAtTime(lp,t,.05);cueDecks[d].lp.frequency.setTargetAtTime(lp,t,.05);k.l=lp}
+    if(Math.abs(k.h-hp)>1){k.hp.frequency.setTargetAtTime(hp,t,.05);cueDecks[d].hp.frequency.setTargetAtTime(hp,t,.05);k.h=hp}}
   const bp=bpmAt(pos);if(Math.abs(bp-lastBpm)>.3){lastBpm=bp;dly.delayTime.setTargetAtTime(Math.min(1.9,60/bp*.75),t,.1)}
 }
 function clock(a,b){
@@ -903,6 +966,7 @@ const TK={A:['1','2','3','4','5'],B:['6','7','8','9','0']};
 function deckHTML(d){return `<article class="plato" data-d="${d}" data-aire="espera" aria-label="Plato ${d}">
 <header><span class="letra" aria-hidden="true">${d}</span>
  <div class="quien"><span class="est">—</span><span class="sub"><span class="aire"></span><span class="bpmE"></span></span></div>
+ <button type="button" class="cue" aria-pressed="false" title="Escuchar este plato en los auriculares antes de meterlo">Auriculares</button>
  <button type="button" class="cargar">Cargar</button></header>
 <div class="nivel" aria-hidden="true"><i></i></div>
 ${CAPAS.map((k,i)=>`<div class="capa"><button type="button" class="kill" data-capa="${k}" aria-pressed="true" aria-label="${CAPA_N[k]} del plato ${d}"><span class="kn">${CAPA_N[k]}</span><span class="tk" aria-hidden="true">${TK[d][i]}</span></button><input type="range" class="fd" min="0" max="1" step="0.01" data-capa="${k}" aria-label="Nivel de ${CAPA_N[k].toLowerCase()} del plato ${d}"></div>`).join('')}
@@ -958,6 +1022,8 @@ function paintCabina(){
 function titles(){['A','B'].forEach(d=>{const st=styleById(mv(d+'.estilo'));$('#titulo'+d).textContent='Plato '+d+(st?' · '+st.name:'')})}
 function nameOf(d){return styleById(mv(d+'.estilo'))?.name||'plato '+d}
 let lastProg='',lastEh='',lastAire='',lastMz='',lastCs='';
+let avisoT=0,avisoTxt='';
+function aviso(t){avisoTxt=t;avisoT=now()+3000}
 function paintProgress(){
   const pos=S.play.on?posNow():null;let txt='',p=0;
   const tm=mv('trans'),bk=mv('brk'),a=mv('auto');
@@ -967,6 +1033,7 @@ function paintProgress(){
   else if(pos!=null&&bk&&pos<bk.c0+bk.n){if(pos<bk.c0)txt='El corte entra en el próximo compás.';else{p=(pos-bk.c0)/bk.n;const r=Math.ceil(bk.c0+bk.n-pos);txt=`Corte: todo vuelve en ${r} ${r===1?'compás':'compases'}.`}}
   else if(pos!=null&&a){const r=Math.max(0,Math.ceil(a.next-pos));txt=`Suena ${nameOf(audible())}. El piloto mezcla en ${r} ${r===1?'compás':'compases'}.`}
   else txt=S.play.on?'Suena '+nameOf(audible())+'.'+sig:'Parado. Empieza con '+nameOf(audible())+'.'+sig;
+  if(now()<avisoT)txt=avisoTxt;
   if(txt!==lastProg){$('#progreso').textContent=txt;lastProg=txt}
   $('#barra').style.transform=`scaleX(${p.toFixed(3)})`;
   const mz=tm?(pos!=null&&pos>=tm.c0?`Mezclando ${Math.min(tm.n,Math.floor(pos-tm.c0)+1)} de ${tm.n}`:'Empieza en '+Math.max(1,Math.ceil(tm.c0-(pos??tm.c0)))):'';
@@ -993,6 +1060,7 @@ $('#platos').addEventListener('input',e=>{
   else if(el.classList.contains('dvol'))setMix(d+'.vol',+el.value);
 });
 $('#platos').addEventListener('click',e=>{
+  const cu=e.target.closest('.cue');if(cu){const d=cu.closest('.plato').dataset.d;initAudio();setCue(d,!cueOn[d]);return}
   const cb=e.target.closest('.cargar');
   if(cb){const d=cb.closest('.plato').dataset.d,id=mv('cola','');if(!styleById(id)||mv('trans'))return;
     clearTimeout(armCT);
@@ -1111,7 +1179,7 @@ function frame(){
   }else if(pos!=null){posTxt('Entra en '+Math.max(1,Math.ceil(T(0)-(ctx.currentTime+off)))+' s');paintFrase(-1,0)}
   else{st.style.setProperty('--p',0);posTxt(S.play.on?'Suena en la sala: activa el sonido':'Parado');paintFrase(-1,0)}
   if(S.play.ramp&&document.activeElement!==$('#bpm'))$('#bpm').value=Math.round(bpmAt(S.play.on?posNow():0));
-  paintProgress();
+  paintProgress();luces();
   requestAnimationFrame(frame);
 }
 
@@ -1150,7 +1218,7 @@ $('#nueva').addEventListener('click',()=>{
 });
 function removeTrack(tr,local){
   S.tracks=S.tracks.filter(t=>t!==tr);dead[tr.id]=now();delete asts[tr.id];
-  const c=chains[tr.id];if(c){try{c.in.disconnect();c.live.disconnect();c.f.disconnect()}catch{}delete chains[tr.id]}
+  const c=chains[tr.id];if(c){try{c.src.disconnect();c.in.disconnect();c.live.disconnect();c.f.disconnect();c.cue.disconnect();c.cf.disconnect()}catch{}delete chains[tr.id]}
   render();localSave();
   if(local){emit('pista',{id:tr.id,del:true,u:dead[tr.id]});if(db&&dbReady)queue('pistas/'+tr.id,null)}
 }
@@ -1316,7 +1384,8 @@ function paintMidi(){
   const ins=[...midi.inputs.values()],outs=midiOuts();
   ins.forEach(i=>i.onmidimessage=onMidi);
   $('#midiMsg').textContent=ins.length||outs.length?`Entradas: ${ins.map(i=>i.name).join(', ')||'ninguna'}. Salidas: ${outs.map(o=>o.name).join(', ')||'ninguna'}.`:'Conectado, pero no veo ningún aparato. Enchúfalo por USB y aparecerá aquí.';
-  $('#relojFila').hidden=!outs.length;$('#mapaCaja').hidden=!ins.length;$('#midiLed').hidden=!ins.length;$('#midiOn').textContent='Volver a buscar aparatos';
+  $('#relojFila').hidden=!outs.length;$('#mapaCaja').hidden=!ins.length;$('#grv6Caja').hidden=!ins.some(esGrv);
+  if(ins.some(esGrv)){initAudio();paintSalidas()}$('#midiLed').hidden=!ins.length;$('#midiOn').textContent='Volver a buscar aparatos';
   $('#reloj').innerHTML=opts([['','Nadie'],...outs.map(o=>[o.id,o.name])],relojId);
   paintMapa();
   S.tracks.filter(t=>t.inst==='midi').forEach(fill);
@@ -1345,7 +1414,95 @@ function onMidi(e){const [st,d1,d2]=e.data;const ty=st&0xf0;
   if(serie&&ty!==0x80)return;
   const id=mapa[s];
   if(id){if(ty===0xb0)accion(id,d2/127,d2>63);else if(ty===0x90&&d2>0)accion(id,1,true);return}
+  if(esGrv(e.target)&&grv6(st,d1,d2))return;
   if(ty===0x90&&d2>0)noteOn(d1,d2/127,'m'+d1);else if(ty===0x80||(ty===0x90&&d2===0))noteOff('m'+d1);
+}
+
+/* ---------- DDJ-GRV6 ----------
+   Códigos de la «List of MIDI messages» de AlphaTheta (DDJ-GRV6_MIDI_Message_List_E1).
+   Canales 0-3: decks 1-4 (1 y 3 → A, 2 y 4 → B). Canal 6: mezclador y navegador.
+   Pads: canales 7/9/11/13 (8/10/12/14 con Shift); el nibble bajo de la nota es el pad. */
+const esGrv=i=>/GRV6/i.test(i?.name||'');
+const grvOut=()=>midiOuts().find(esGrv)||null;
+const knee=v=>Math.min(1,v*2);
+const padBank={A:0,B:0};
+function cargarEn(d){
+  const c=mv('cola','');if(!styleById(c))return aviso('Elige antes el siguiente estilo con el selector o con Shift + pad.');
+  if(mv('trans'))return aviso('Hay una mezcla en marcha: espera a que acabe para cargar.');
+  if(S.play.on&&aire(d,posNow())!=='espera')return aviso('El plato '+d+' está sonando: carga en el otro.');
+  initAudio();loadStyle(d,c);aviso(styleById(c).name+' cargado en el plato '+d+'.');
+}
+function mezclarHacia(d){
+  if(!S.play.on||audible()===d||mv('trans'))return false;
+  const id=mv(d+'.estilo','');if(styleById(id)&&id!==mv(audible()+'.estilo'))setMix('cola',id);
+  initAudio();startMix(nComp);return true;
+}
+function grv6(st,d1,d2){
+  const ty=st&0xf0,ch=st&15,on=ty===0x90&&d2>0,v=d2/127;
+  if(ch<=3){const d=ch%2?'B':'A';
+    if(ty===0xb0){
+      if(d1===0x13)setMix(d+'.vol',v);
+      else if(d1===0x07)setMix(d+'.melodia',knee(v));
+      else if(d1===0x0b)setMix(d+'.armonia',knee(v));
+      else if(d1===0x0f)setMix(d+'.bajo',knee(v));
+      else if(d1===0x04)setMix(d+'.ritmo',knee(v));
+      else if(d1===0x12)setMix(d+'.textura',knee(v));
+      else return d1>=0x20&&d1<0x40;
+      return true}
+    if(!on)return ty===0x90||ty===0x80;
+    if(d1===0x0b){if(!S.play.on||audible()===d)accion('play',1,true);else mezclarHacia(d);return true}
+    if(d1===0x58){if(!mezclarHacia(d))aviso('BEAT SYNC mezcla hacia el plato en espera.');return true}
+    if(d1===0x54){initAudio();setCue(d,!cueOn[d]);if(!cue4)aviso('Para los auriculares elige en Ajustes la salida de la DDJ-GRV6.');return true}
+    return true}
+  if(ch>=7&&ch<=14){const d=(ch-7)%4<2?'A':'B',shift=(ch-7)%2===1,p=d1&7;
+    if(!(ty===0x90||ty===0x80))return true;
+    if(!shift)padBank[d]=d1&0x70;
+    if(!on)return true;
+    if(shift){const l=allStyles(),x=l[p+(d==='B'?8:0)];if(x){setMix('cola',x.id);aviso('Siguiente: '+x.name+'.')}return true}
+    if(p<5)accion(d+'.'+CAPAS[p]+'.k',1,true);
+    else if(p===5)accion('romper4',1,true);
+    else if(p===6)accion('romper8',1,true);
+    else accion('mezclar',1,true);
+    return true}
+  if(ch===6&&ty===0xb0){
+    if(d1===0x1f)setMix('xf',v);
+    else if(d1===0x17||d1===0x19)setMix('A.filt',Math.abs(v-.5)<.03?.5:v);
+    else if(d1===0x18||d1===0x1a)setMix('B.filt',Math.abs(v-.5)<.03?.5:v);
+    else if(d1===0x08){$('#vol').value=v;$('#vol').dispatchEvent(new Event('input'))}
+    else if(d1===0x0d)setHp(null,v);
+    else if(d1===0x0c)setHp(v,null);
+    else if(d1===0x40){const l=allStyles();if(!l.length)return true;const i=Math.max(0,l.findIndex(s=>s.id===mv('cola'))),n=d2<64?1:-1;
+      const x=l[(i+n+l.length)%l.length];setMix('cola',x.id);aviso('Siguiente: '+x.name+'.')}
+    else return d1>=0x20&&d1<0x60;
+    return true}
+  if(ch===6&&ty===0x90){if(!on)return true;
+    if(d1===0x41)cargarEn(audible()==='A'?'B':'A');
+    else if(d1>=0x46&&d1<=0x49)cargarEn((d1-0x46)%2?'B':'A');
+    return true}
+  return false;
+}
+const ledC={};let ledT0=0,ledOut=null;
+function led(st,d1,v){const k=st*256+d1;if(ledC[k]===v)return;ledC[k]=v;try{ledOut.send([st,d1,v])}catch{}}
+const rmsBuf=new Float32Array(256);
+function luces(){
+  const t=performance.now();if(t-ledT0<80)return;ledT0=t;
+  const o=grvOut();if(o!==ledOut){ledOut=o;for(const k in ledC)delete ledC[k]}
+  if(!ledOut)return;
+  const pos=S.play.on&&ctx&&off!=null?posNow():null,bl=Math.floor(t/250)%2?0x7f:0,tm=mv('trans'),bk=mv('brk');
+  const enCorte=pos!=null&&bk&&pos<bk.c0+bk.n;
+  ['A','B'].forEach((d,ch)=>{
+    const ai=aire(d,pos),hay=S.tracks.some(x=>x.deck===d);
+    led(0x90|ch,0x0b,pos==null?0:ai==='suena'||ai==='sale'?0x7f:ai==='entra'?bl:0);
+    led(0x90|ch,0x54,cue4&&cueOn[d]?0x7f:0);
+    const ps=0x97+ch*2,b=padBank[d];
+    CAPAS.forEach((k,i)=>led(ps,b|i,hay&&!mv(d+'.'+k+'.k',false)?0x7f:0));
+    led(ps,b|5,enCorte?bl:0x7f);led(ps,b|6,enCorte?bl:0x7f);led(ps,b|7,tm?bl:sigId()?0x7f:0);
+    led(0x9f,ch,hay?0x7f:0);
+    led(0xbf,ch,pos==null?0:Math.round((((pos%16)+16)%16)/16*0x48));
+    let lv=0;if(pos!=null&&decks[d]){decks[d].an.getFloatTimeDomainData(rmsBuf);let q=0;for(const x of rmsBuf)q+=x*x;
+      const db=20*Math.log10(Math.sqrt(q/rmsBuf.length)+1e-7);lv=Math.round(Math.min(1,Math.max(0,(db+48)/48))*0x7f)}
+    led(0xb0|ch,0x02,lv);
+  });
 }
 
 /* ---------- atajos de teclado de la cabina ---------- */
@@ -1377,10 +1534,12 @@ async function paintSalidas(){
   try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audiooutput'&&d.deviceId&&d.deviceId!=='default');
     if(!ds.length)return;
     $('#salidaCaja').hidden=false;
+    const grv=ds.find(d=>/GRV6/i.test(d.label||''));
+    if(grv&&!LS.get('sink','')&&!LS.get('sinkAuto',0)){LS.set('sink',grv.deviceId);LS.set('sinkAuto',1);if(ctx)setSink(grv.deviceId)}
     $('#salidaAudio').innerHTML=opts([['','La del sistema'],...ds.map(d=>[d.deviceId,d.label||'Salida sin nombre'])],LS.get('sink',''));
   }catch{}
 }
-async function setSink(id){if(!ctx?.setSinkId)return;try{await ctx.setSinkId(id||'')}catch{}}
+async function setSink(id){if(!ctx?.setSinkId)return;try{await ctx.setSinkId(id||'')}catch{}routeOut()}
 $('#salidaAudio').addEventListener('change',e=>{LS.set('sink',e.target.value);initAudio();setSink(e.target.value)});
 navigator.mediaDevices?.addEventListener?.('devicechange',paintSalidas);
 
